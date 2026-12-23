@@ -1,18 +1,30 @@
 // All sounds are synthesised.
-let A=null,out,crowdG,crowdF,on=true,voice=true;
-export const audio={get on(){return on},set on(v){on=v;if(out)out.gain.value=v?.9:0;if(!v)speechSynthesis?.cancel?.()},get voice(){return voice},set voice(v){voice=v;if(!v)try{speechSynthesis.cancel()}catch(e){}}};
+let A=null,out,cbus,vbus,on=true,voice=true;
+export const ctx=()=>on?A:null;export const bus=n=>n==='voice'?vbus:cbus;bus.duck=d=>{if(!A)return;const t=A.currentTime;cbus.gain.cancelScheduledValues(t);cbus.gain.setTargetAtTime(.62,t,.08);cbus.gain.setTargetAtTime(1,t+d,.35)};
+// ---- crowd: recorded layers, driven by how loud the fight has made the room
+const CB={};let cg={},cReady=null,chT=0,chant=null;
+export function loadCrowd(){return cReady??=fetch('assets/crowd_audio.json').then(r=>r.json()).then(j=>Object.assign(CB,j)).catch(e=>{console.warn(e);cReady=null})}
+const cb=async k=>{const l=CB[k];if(!l||!A)return null;if(l.b)return l.b;const x=atob(l.a),u=new Uint8Array(x.length);for(let i=0;i<x.length;i++)u[i]=x.charCodeAt(i);return l.b=await A.decodeAudioData(u.buffer)};
+export function addCrowd(k,l){CB[k]=l}
+async function loop(k){if(cg[k])return cg[k];const g=cg[k]={g:A.createGain()};g.g.gain.value=0;g.g.connect(cbus);const b=await cb(k);if(!b){delete cg[k];return null}const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.05;s.loopEnd=b.duration-.05;s.connect(g.g);s.start(0,Math.random()*b.duration);g.s=s;return g}
+const set=(k,v,t=.6)=>{const g=cg[k];if(g&&A)g.g.gain.setTargetAtTime(v,A.currentTime,t)};
+export const room={level:0,chantOn:null,beat:0};
+export async function shot(k,v=1,rate=1,pan=0){if(!A||!on)return;const b=await cb(k);if(!b)return;const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.playbackRate.value=rate*(.96+Math.random()*.08);g.gain.value=v;s.connect(g);if(A.createStereoPanner){const p=A.createStereoPanner();p.pan.value=pan||(Math.random()-.5)*.5;g.connect(p);p.connect(cbus)}else g.connect(cbus);s.start()}
+export function mood(h,dt){room.level+=(h-room.level)*Math.min(1,dt*2);if(!A||!CB.bed)return;if(!cg.bed){loop('bed');loop('cheer')}set('bed',.22+.38*room.level,.5);set('cheer',Math.max(0,room.level-.42)*.9,.5)}
+export async function startChant(id,secs=7.2){if(!A||!on||room.chantOn)return;const k='ch_'+id,b=await cb(k);if(!b)return;const s=A.createBufferSource(),g=A.createGain();s.buffer=b;s.loop=true;s.loopEnd=3.2;const t=A.currentTime+.02;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.8,t+1.6);g.gain.setValueAtTime(.8,t+secs-1.5);g.gain.linearRampToValueAtTime(0,t+secs);s.connect(g);g.connect(cbus);s.start(t);s.stop(t+secs+.1);room.chantOn=id;room.t0=performance.now();s.onended=()=>{room.chantOn=null}}
+export const audio={get on(){return on},set on(v){on=v;if(out)out.gain.value=v?.9:0;},get voice(){return voice},set voice(v){voice=v}};
 let nb;
 export function init(){if(A){A.resume?.();return}try{A=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
   const cp=A.createDynamicsCompressor();out=A.createGain();out.gain.value=on?.9:0;out.connect(cp);cp.connect(A.destination);
   nb=A.createBuffer(1,A.sampleRate*3,A.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  // crowd bed
-  crowdG=A.createGain();crowdG.gain.value=.0;crowdG.connect(out);for(const[f,q,g]of[[420,.7,.5],[900,.8,.28],[1700,1.2,.10]]){const s=A.createBufferSource();s.buffer=nb;s.loop=true;s.playbackRate.value=.6+Math.random()*.5;const b=A.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=q;const m=A.createGain();m.gain.value=g;const l=A.createOscillator(),lg=A.createGain();l.frequency.value=.13+Math.random()*.4;lg.gain.value=g*.35;l.connect(lg);lg.connect(m.gain);l.start();s.connect(b);b.connect(m);m.connect(crowdG);s.start()}}
+  cbus=A.createGain();cbus.connect(out);vbus=A.createGain();vbus.gain.value=1.25;vbus.connect(out);loadCrowd()}
 const ok=()=>A&&on;
 function noise(t,d,f,q,g,type='bandpass',f2){const s=A.createBufferSource();s.buffer=nb;const b=A.createBiquadFilter();b.type=type;b.frequency.setValueAtTime(f,t);if(f2)b.frequency.exponentialRampToValueAtTime(f2,t+d);b.Q.value=q;const m=A.createGain();m.gain.setValueAtTime(g,t);m.gain.exponentialRampToValueAtTime(.0008,t+d);s.connect(b);b.connect(m);m.connect(out);s.start(t,Math.random()*2,d+.05)}
 function tone(t,d,f,f2,g,type='sine'){const o=A.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);const m=A.createGain();m.gain.setValueAtTime(g,t);m.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(m);m.connect(out);o.start(t);o.stop(t+d+.05)}
 export const sfx={
- crowd(v,t=1.2){if(!A)return;crowdG.gain.cancelScheduledValues(A.currentTime);crowdG.gain.setTargetAtTime(v,A.currentTime,t/3)},
- roar(k=1){if(!ok())return;const t=A.currentTime;crowdG.gain.cancelScheduledValues(t);crowdG.gain.setTargetAtTime(.10+.32*k,t,.07);crowdG.gain.setTargetAtTime(.085,t+.5+k*1.6,.9);noise(t+.05,.9+k,700,.8,.10*k,'bandpass',1100)},
+ crowd(v){room.level=v*4},
+ roar(k=1){room.level=Math.min(1,room.level+k*.5);shot(k>.9?'roar3':k>.5?'roar2':Math.random()<.5?'ooh1':'roar1',.35+k*.5)},
+ ooh(k=1){shot(Math.random()<.5?'ooh1':'ooh2',.4+.4*k)},boo(){shot('boo',.7)},gasp(){shot('ooh2',.6,1.12)},claps(k=.5){shot('claps',k)},
  whoosh(k=1){if(!ok())return;noise(A.currentTime,.16,500,1.1,.10*k,'bandpass',1900)},
  punch(k=1){if(!ok())return;const t=A.currentTime;k=Math.min(1.6,k);tone(t,.12+.05*k,150,46,.55*k);noise(t,.05,2300,.8,.45*k,'bandpass',900);noise(t,.10,420,.7,.5*k,'lowpass',160)},
  kick(k=1){if(!ok())return;const t=A.currentTime;tone(t,.18,120,38,.7*k);noise(t,.045,1500,.6,.75*k,'bandpass',700);noise(t+.004,.14,320,.6,.55*k,'lowpass',120)},
@@ -24,4 +36,3 @@ export const sfx={
  ui(){if(!ok())return;tone(A.currentTime,.06,520,780,.06,'triangle')},
  sel(){if(!ok())return;const t=A.currentTime;tone(t,.1,180,70,.4);noise(t,.06,1600,.8,.2)},
  beat(){if(!ok())return;const t=A.currentTime;tone(t,.14,62,40,.5);tone(t+.2,.14,56,38,.35)}};
-export function say(txt,{rate=1,pitch=.75,cut=true}={}){if(!on||!voice||!window.speechSynthesis)return;try{if(cut)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang='en-US';const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));u.voice=v.find(v=>/male|daniel|guy|david|george|fred|aaron/i.test(v.name)&&!/female/i.test(v.name))||v[0]||null;u.rate=rate;u.pitch=pitch;u.volume=1;speechSynthesis.speak(u)}catch(e){}}

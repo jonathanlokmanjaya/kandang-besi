@@ -8,20 +8,20 @@ const MIN=[['handL','uaL',.24],['handR','uaR',.24],['footL','ulL',.34],['footR',
 export class Ragdoll{
   constructor(rig,prev,dt,imp){this.rig=rig;this.p={};this.o={};this.t=0;const r=rig;
     for(const n of N){this.p[n]=r.p[n].clone();const v=prev[n]?V().subVectors(r.p[n],prev[n]):V();v.clampLength(0,.07);this.o[n]=r.p[n].clone().sub(v)}
-    this.len=C.map(([a,b])=>{return r.r0(a).distanceTo(r.r0(b))});
+    this.len=C.map(([a,b])=>r.r0(a).distanceTo(r.r0(b)));this.l0=C.map(([a,b])=>this.p[a].distanceTo(this.p[b]));
     this.pole={};for(const s of'LR'){this.pole['a'+s]=V(0,-1,0);this.pole['l'+s]=V(0,0,1)}
     this.X0=V(1,0,0);this.kick(imp)}
   kick(imp){for(const n in imp){if(this.o[n])this.o[n].sub(V(...imp[n]).multiplyScalar(1/60))}}
   step(dt,bound){const p=this.p,o=this.o;this.t+=dt;const g=-9.8*dt*dt,tone=Math.max(0,1-this.t*3.2);
-    for(const n of N){const a=p[n],b=o[n],vx=(a.x-b.x)*.992,vy=(a.y-b.y)*.992,vz=(a.z-b.z)*.992;b.copy(a);a.x+=vx;a.y+=vy+g*(1-tone*.35);a.z+=vz}
-    const d=V();
+    for(const n of N){const a=p[n],b=o[n],m=4.6*dt,sp=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),q=(sp>m?m/sp:1)*.99,vx=(a.x-b.x)*q,vz=(a.z-b.z)*q;let vy=(a.y-b.y)*q;if(vy>0)vy*=.90;b.copy(a);a.x+=vx;a.y+=vy+g*(1-tone*.35);a.z+=vz}
+    const d=V(),lk=Math.min(1,this.t*2.2);
     for(let it=0;it<9;it++){
-      C.forEach(([a,b,k],i)=>{d.subVectors(p[b],p[a]);const l=d.length()||1e-5,e=(l-this.len[i])/l*.5*k;p[a].addScaledVector(d,e);p[b].addScaledVector(d,-e)});
+      C.forEach(([a,b,k],i)=>{d.subVectors(p[b],p[a]);const l=d.length()||1e-5,L=this.l0[i]+(this.len[i]-this.l0[i])*lk,e=(l-L)/l*.5*k;p[a].addScaledVector(d,e);p[b].addScaledVector(d,-e)});
       for(const[a,b,m]of MIN){d.subVectors(p[b],p[a]);const l=d.length()||1e-5;if(l<m){const e=(l-m)/l*.5;p[a].addScaledVector(d,e);p[b].addScaledVector(d,-e)}}
       // knees bend forward, elbows bend back
       const x=V().subVectors(p.ulL,p.ulR).normalize(),up=V().subVectors(p.neck,p.hips).normalize(),fw=V().crossVectors(x,up);
-      for(const s of'LR'){const m=V().addVectors(p['ul'+s],p['foot'+s]).multiplyScalar(.5);d.subVectors(p['ll'+s],m);const q=d.dot(fw);if(q<.02){p['ll'+s].addScaledVector(fw,(.02-q)*.35);p['foot'+s].addScaledVector(fw,-(.02-q)*.2)}
-        m.addVectors(p['ua'+s],p['hand'+s]).multiplyScalar(.5);d.subVectors(p['la'+s],m);const q2=-d.dot(fw);if(q2<-.02)p['la'+s].addScaledVector(fw,-(-.02-q2)*.25)}
+      for(const s of'LR'){const m=V().addVectors(p['ul'+s],p['foot'+s]).multiplyScalar(.5);d.subVectors(p['ll'+s],m);const q=d.dot(fw);if(q<.02){p['ll'+s].addScaledVector(fw,(.02-q)*.12);p['foot'+s].addScaledVector(fw,-(.02-q)*.08)}
+        m.addVectors(p['ua'+s],p['hand'+s]).multiplyScalar(.5);d.subVectors(p['la'+s],m);const q2=-d.dot(fw);if(q2<-.02)p['la'+s].addScaledVector(fw,-(-.02-q2)*.1)}
       for(const n of N){const a=p[n],r=RAD[n];if(a.y<r){a.y=r;const b=o[n],f=.55;b.x+=(a.x-b.x)*f*.35;b.z+=(a.z-b.z)*f*.35;if(b.y<r)b.y=r}bound&&bound(a,.12)}
     }
   }

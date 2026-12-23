@@ -22,11 +22,13 @@ Lalu buka http://localhost:8000. Tidak ada proses build, jadi folder ini juga bi
 | `rig.js`, `ragdoll.js` | Kerangka dan fisika jatuh |
 | `fighter.js`, `roster.js` | Model dan data petarung |
 | `arena.js`, `stage.js` | Kandang, lampu, kamera, efek |
-| `sound.js` | Suara sintetis |
+| `sound.js` | Suara pukulan dan penonton |
+| `comm.js` | Duet komentator dan announcer |
 
 ## Kredit
 
 - Tubuh, kulit, dan rambut berasal dari aset MakeHuman (CC0).
+- Suara komentator, announcer, dan sorakan dibuat dengan model Kokoro (Apache 2.0). Komentatornya fiksi.
 - Three.js r170 (lisensi MIT) ada di folder `lib`.
 
 Semua petarung, sponsor, dan organisasi di game ini fiksi.
